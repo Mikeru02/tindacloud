@@ -1,6 +1,7 @@
 interface FormProps {
     header: string,
     subHeader: string,
+    submitButtonText: string,
     fields: FormFields[]
 }
 

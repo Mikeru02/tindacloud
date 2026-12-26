@@ -5,11 +5,15 @@ import Link from "next/link";
 import Input from "./ui/input";
 import Button from "./ui/button";
 
-export default function Form({header, subHeader, fields}: FormProps) {
+export default function Form({header, subHeader, submitButtonText, fields}: FormProps) {
     
     const [formData, setFormData] = useState<Record<string, string>>({});
 
     const [checked, setChecked] = useState(false);
+
+    const isFormValid =
+        fields.every((field) => formData[field.name]?.trim()) &&
+        checked;
 
     const handleChange = (name: string, value: string) => {
         setFormData(prev => ({
@@ -27,16 +31,12 @@ export default function Form({header, subHeader, fields}: FormProps) {
     return (
         <form
         autoComplete="off"
-            className="flex w-full max-w-[70dvw]
-                flex-col items-center
-                gap-4
-                rounded-[22px]
-                bg-[#222222]
-                px-10 py-8
-                shadow-[4px_5px_12px_rgba(255,255,255,0.16)]"
+            className="flex flex-col items-start w-full gap-4"
+            onSubmit={handleSubmit}
         >
             <img 
                 src={"/mainLogo.svg"}
+                className="h-[100px]"
             />
             <h1 className="
                 text-[clamp(1.25rem,5vw,2rem)] font-bold
@@ -48,7 +48,7 @@ export default function Form({header, subHeader, fields}: FormProps) {
                 "
             >{header}</h1>
             
-            <p className={"text-center text-[1rem] text-[#B0B0B0]"}>{subHeader}</p>
+            <p className={"text-[1rem] text-[#B0B0B0]"}>{subHeader}</p>
 
             {/* Input Fields */}
             {fields.map((field) =>
@@ -64,8 +64,9 @@ export default function Form({header, subHeader, fields}: FormProps) {
             )}
 
             {/* Terms and Conditions Checkbox */}
-            <div className="">
+            <div className="flex w-full">
                 <input
+                    className=""
                     type="checkbox"
                     checked={checked}
                     onChange={(e) => setChecked(e.target.checked)}
@@ -73,6 +74,7 @@ export default function Form({header, subHeader, fields}: FormProps) {
                 />
                 <span className="
                     text-[var(--foreground)]
+                    mx-[1rem]
                 ">
                     I agree to the {""}
                     <Link
@@ -85,7 +87,8 @@ export default function Form({header, subHeader, fields}: FormProps) {
             </div>
 
             <Button 
-                text="Create my Account"
+                text={submitButtonText}
+                disabled={!isFormValid}
             />
 
             

@@ -39,7 +39,7 @@ export default function Input({
                     focus:border-[var(--foreground)]
                     disabled:cursor-not-allowed
                     disabled:opacity-50
-                    rounded-[1rem]
+                    rounded-[0.5rem]
                     "
             />
 

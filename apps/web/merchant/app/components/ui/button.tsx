@@ -7,10 +7,10 @@ export default function Button({
     type = 'button',
     disabled = false
 }: ButtonProps) {
-    const baseStyles = 'px-4 py-2 rounded-md font-medium transition-colors duration-200';
+    const baseStyles = 'w-full px-4 py-2 rounded-md font-medium transition-colors duration-200';
 
     const variants = {
-        primary: 'bg-blue-600 text-white hover:bg-blue-700',
+        primary: 'bg-[#16A34A] text-white hover:bg-blue-700',
         secondary: 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-300'
     };
 
@@ -19,7 +19,12 @@ export default function Button({
             type={type}
             onClick={onClick}
             disabled={disabled}
-            className={`${baseStyles} ${variants[variant]}`}
+            className={`${baseStyles} ${variants[variant]}
+                ${disabled
+                    ? "bg-gray-500 cursor-not-allowed opacity-50"
+                    : variants[variant]
+                }
+                `}
         >
             {text}
         </button>
