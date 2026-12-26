@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, ConflictException, BadRequestException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
@@ -9,6 +9,7 @@ import { MerchantMember } from '../entities/merchant-member.entity';
 import { SignupDto } from './dto/signup.dto';
 import { LoginDto } from './dto/login.dto';
 import { UpdatePasswordDto } from './dto/update-password.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @Injectable()
 export class AuthService {
@@ -89,7 +90,12 @@ export class AuthService {
     await this.merchantMemberRepository.save(merchantMember);
 
     // Generate JWT token
-    const payload = { sub: savedUser.id, email: savedUser.email, merchantId: savedMerchant.id };
+    const payload = { 
+      sub: savedUser.id, 
+      email: savedUser.email,
+      merchantId: savedMerchant.id,
+      role: 'owner'
+    };
     const access_token = this.jwtService.sign(payload);
 
     return {
@@ -122,18 +128,33 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    // Get merchant membership
-    const merchantMember = await this.merchantMemberRepository.findOne({
+    // Get all merchant memberships for this user
+    const merchantMembers = await this.merchantMemberRepository.find({
       where: { user_id: user.id },
       relations: { merchant: true },
     });
 
-    if (!merchantMember) {
+    if (!merchantMembers || merchantMembers.length === 0) {
       throw new UnauthorizedException('User is not associated with any merchant');
     }
 
+    // Filter out inactive merchant memberships
+    const activeMembers = merchantMembers.filter(member => member.status === 'active');
+
+    if (activeMembers.length === 0) {
+      throw new ForbiddenException('Your account is inactive in all stores. Please contact the owner or manager for assistance.');
+    }
+
+    // Use the first active merchant membership
+    const activeMember = activeMembers[0];
+
     // Generate JWT token
-    const payload = { sub: user.id, email: user.email, merchantId: merchantMember.merchant.id };
+    const payload = { 
+      sub: user.id, 
+      email: user.email,
+      merchantId: activeMember.merchant_id,
+      role: activeMember.role
+    };
     const access_token = this.jwtService.sign(payload);
 
     return {
@@ -143,11 +164,6 @@ export class AuthService {
         email: user.email,
         first_name: user.first_name,
         last_name: user.last_name,
-      },
-      merchant: {
-        id: merchantMember.merchant.id,
-        store_name: merchantMember.merchant.store_name,
-        role: merchantMember.role,
       },
     };
   }
@@ -181,5 +197,40 @@ export class AuthService {
     await this.userRepository.save(user);
 
     return { message: 'Password updated successfully' };
+  }
+
+  async getProfile(userId: number) {
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    // Don't return password
+    const { password, ...userWithoutPassword } = user;
+    return userWithoutPassword;
+  }
+
+  async updateProfile(userId: number, updateProfileDto: UpdateProfileDto) {
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    // Update only provided fields
+    if (updateProfileDto.first_name !== undefined) {
+      user.first_name = updateProfileDto.first_name;
+    }
+    if (updateProfileDto.last_name !== undefined) {
+      user.last_name = updateProfileDto.last_name;
+    }
+    if (updateProfileDto.phone !== undefined) {
+      user.phone = updateProfileDto.phone;
+    }
+
+    await this.userRepository.save(user);
+
+    // Don't return password
+    const { password, ...userWithoutPassword } = user;
+    return userWithoutPassword;
   }
 }

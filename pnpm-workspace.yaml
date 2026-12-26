@@ -4,6 +4,7 @@ packages:
   - 'services/*'
   - 'packages/*'
 allowBuilds:
+  argon2: false
   bcrypt: true
   esbuild: true
   sharp: true
