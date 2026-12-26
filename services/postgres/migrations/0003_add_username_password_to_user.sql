@@ -1,0 +1,12 @@
+BEGIN;
+
+ALTER TABLE users
+ADD COLUMN IF NOT EXISTS username VARCHAR(100);
+
+ALTER TABLE users
+ADD COLUMN IF NOT EXISTS password TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS users_username_unique
+ON users (username);
+
+COMMIT;

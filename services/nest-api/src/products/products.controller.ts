@@ -71,4 +71,16 @@ export class ProductsController {
     }
     return this.productsService.remove(+id, parseInt(merchantId));
   }
+
+  @Post('import')
+  @UseInterceptors(FileInterceptor('file'))
+  importCSV(@UploadedFile() file: any, @Body() body: any, @Request() req) {
+    if (!file) {
+      throw new BadRequestException('file is required');
+    }
+    if (!body.merchantId) {
+      throw new BadRequestException('merchantId is required');
+    }
+    return this.productsService.importCSV(file, parseInt(body.merchantId));
+  }
 }

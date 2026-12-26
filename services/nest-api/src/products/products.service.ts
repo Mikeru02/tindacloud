@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Product } from '../entities/product.entity';
@@ -112,6 +112,90 @@ export class ProductsService {
   async getTotalProducts(merchantId: number) {
     return this.productsRepository.count({
       where: { merchant_id: merchantId },
+    });
+  }
+
+  async importCSV(file: any, merchantId: number) {
+    const csv = require('csv-parser');
+    const fs = require('fs');
+    const { Readable } = require('stream');
+
+    // Convert buffer to readable stream
+    const stream = Readable.from(file.buffer);
+
+    const products: any[] = [];
+    const errors: string[] = [];
+
+    return new Promise((resolve, reject) => {
+      stream
+        .pipe(csv())
+        .on('data', (row) => {
+          try {
+            // Validate required fields
+            if (!row.name || !row.price) {
+              errors.push(`Missing required fields for row: ${JSON.stringify(row)}`);
+              return;
+            }
+
+            // Parse numeric fields
+            const price = parseFloat(row.price);
+            const cost = row.cost ? parseFloat(row.cost) : 0;
+            const stock = row.stock ? parseInt(row.stock) : 0;
+            const wholesale_price = row.wholesale_price ? parseFloat(row.wholesale_price) : 0;
+            const wholesale_count = row.wholesale_count ? parseInt(row.wholesale_count) : 0;
+            const low_stock_threshold = row.low_stock_threshold ? parseInt(row.low_stock_threshold) : 10;
+
+            if (isNaN(price) || isNaN(cost) || isNaN(stock)) {
+              errors.push(`Invalid numeric values for row: ${JSON.stringify(row)}`);
+              return;
+            }
+
+            products.push({
+              name: row.name,
+              sku: row.sku || '',
+              category_name: row.category || 'uncategorized',
+              price,
+              cost,
+              stock,
+              wholesale_price,
+              wholesale_count,
+              low_stock_threshold,
+              merchant_id: merchantId,
+              status: row.status || 'active',
+            });
+          } catch (err) {
+            errors.push(`Error processing row: ${err.message}`);
+          }
+        })
+        .on('end', async () => {
+          try {
+            if (errors.length > 0) {
+              throw new BadRequestException(`CSV parsing errors: ${errors.join('; ')}`);
+            }
+
+            if (products.length === 0) {
+              throw new BadRequestException('No valid products found in CSV');
+            }
+
+            // Create products in bulk
+            const createdProducts: Product[] = [];
+            for (const productData of products) {
+              const created = await this.create(productData);
+              createdProducts.push(created);
+            }
+
+            resolve({
+              success: true,
+              imported: createdProducts.length,
+              products: createdProducts,
+            });
+          } catch (err) {
+            reject(err);
+          }
+        })
+        .on('error', (err) => {
+          reject(new BadRequestException(`Error reading CSV: ${err.message}`));
+        });
     });
   }
 }
