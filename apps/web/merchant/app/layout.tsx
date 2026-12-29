@@ -39,7 +39,7 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className={`h-100dvh w-100dvh ${fredoka.className}`}>{children}</body>
+      <body className={`min-h-dvh w-full ${fredoka.className}`}>{children}</body>
     </html>
   );
 }
